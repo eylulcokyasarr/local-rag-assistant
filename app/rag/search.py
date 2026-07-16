@@ -1,6 +1,7 @@
 import json
 import numpy as np
-from database.sqlite_db import get_all_chunks
+
+from app.database.sqlite_db import get_all_chunks
 
 
 def cosine_similarity(vec1, vec2):
