@@ -4,7 +4,7 @@ from openai import OpenAI
 class LocalLLMClient:
     def __init__(self):
         self.client = OpenAI(
-            base_url="http://127.0.0.1:59827/v1",
+            base_url="http://127.0.0.1:52475/v1",
             api_key="not-needed"
         )
 
