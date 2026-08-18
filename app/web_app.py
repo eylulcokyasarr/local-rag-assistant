@@ -1,12 +1,16 @@
 import os
+from pathlib import Path
 import streamlit as st
 
-from embeddings.embedder import Embedder
-from rag.search import search_similar_chunks
-from rag.prompt_builder import build_rag_prompt
-from llm.client import LocalLLMClient
+from app.database.sqlite_db import count_chunks
+from app.embeddings.embedder import Embedder
+from app.ingest import ingest_documents
+from app.rag.search import search_similar_chunks
+from app.rag.prompt_builder import build_rag_prompt
+from app.llm.client import LocalLLMClient
 
-DOCUMENTS_DIR = "data/documents"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DOCUMENTS_DIR = PROJECT_ROOT / "data" / "documents"
 
 st.set_page_config(
     page_title="Local RAG Assistant",
@@ -45,10 +49,10 @@ def load_services():
     llm = LocalLLMClient()
     return embedder, llm
 
-embedder, llm = load_services()
-
 if "messages" not in st.session_state:
     st.session_state.messages = []
+
+DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
 
 pdf_files = [
     file for file in os.listdir(DOCUMENTS_DIR)
@@ -57,6 +61,32 @@ pdf_files = [
 
 with st.sidebar:
     st.subheader("📚 Knowledge Base")
+
+    uploaded_files = st.file_uploader(
+        "Upload PDF documents",
+        type=["pdf"],
+        accept_multiple_files=True
+    )
+
+    if uploaded_files:
+        for uploaded_file in uploaded_files:
+            file_path = DOCUMENTS_DIR / uploaded_file.name
+            file_path.write_bytes(uploaded_file.getbuffer())
+
+        st.success(f"{len(uploaded_files)} PDF file(s) saved.")
+
+    if st.button("Index documents", type="primary", use_container_width=True):
+        with st.spinner("Reading PDFs and rebuilding the local database..."):
+            try:
+                chunk_count = ingest_documents()
+            except RuntimeError as exc:
+                st.error(str(exc))
+            else:
+                st.success(f"Indexed {chunk_count} chunks.")
+                st.cache_resource.clear()
+                st.rerun()
+
+    st.divider()
 
     if pdf_files:
         for file in pdf_files:
@@ -72,6 +102,18 @@ with st.sidebar:
 
 st.title("🤖 Local RAG Assistant")
 st.caption("Ask questions based only on your local PDF documents.")
+
+chunk_count = count_chunks()
+
+if chunk_count == 0:
+    st.warning("No indexed chunks found. Add PDFs and click Index documents.")
+    st.stop()
+
+try:
+    embedder, llm = load_services()
+except RuntimeError as exc:
+    st.error(str(exc))
+    st.stop()
 
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
@@ -91,8 +133,12 @@ if question:
     with st.chat_message("assistant"):
         with st.spinner("Searching documents and generating answer..."):
             relevant_chunks = search_similar_chunks(question, embedder, top_k=2)
-            prompt = build_rag_prompt(question, relevant_chunks)
-            answer = llm.ask(prompt)
+
+            if relevant_chunks:
+                prompt = build_rag_prompt(question, relevant_chunks)
+                answer = llm.ask(prompt)
+            else:
+                answer = "I don't know based on the provided documents."
 
         st.write(answer)
 

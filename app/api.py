@@ -13,8 +13,21 @@ class Question(BaseModel):
     question: str
 
 
-embedder = Embedder()
-llm = LocalLLMClient()
+embedder = None
+llm = None
+
+
+def get_services():
+    global embedder
+    global llm
+
+    if embedder is None:
+        embedder = Embedder()
+
+    if llm is None:
+        llm = LocalLLMClient()
+
+    return embedder, llm
 
 
 @app.get("/")
@@ -24,6 +37,8 @@ def root():
 
 @app.post("/ask")
 def ask(question: Question):
+    embedder, llm = get_services()
+
     relevant_chunks = search_similar_chunks(
         question.question,
         embedder,

@@ -14,6 +14,7 @@ This project uses a local language model with Microsoft Foundry Local, semantic 
 - Local LLM response generation
 - Source display with PDF filename and chunk number
 - Streamlit web interface
+- FastAPI endpoint
 - Multi-PDF support
 
 ## Technologies Used
@@ -27,6 +28,105 @@ This project uses a local language model with Microsoft Foundry Local, semantic 
 - Streamlit
 - pypdf
 - NumPy
+- FastAPI
+
+## Setup
+
+Create and activate the virtual environment:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Install dependencies:
+
+```bash
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+The embedding model (`all-MiniLM-L6-v2`) is downloaded from Hugging Face the first time ingestion runs. Connect to the internet once before running ingestion.
+
+Microsoft Foundry Local must also be installed and Phi-4 Mini must be running before asking questions.
+
+## Quick Start
+
+Run the model in one terminal and keep it open:
+
+```bash
+foundry model run Phi-4-mini-instruct-generic-gpu:5
+```
+
+In a second terminal, start the app:
+
+```bash
+source .venv/bin/activate
+.venv/bin/python -m app.ingest
+.venv/bin/python -m streamlit run app/web_app.py
+```
+
+Open the local URL printed by Streamlit, usually:
+
+```text
+http://localhost:8501
+```
+
+## Add Documents
+
+You can add PDFs from the Streamlit sidebar and click **Index documents**.
+
+You can also copy PDF files manually into:
+
+```text
+data/documents/
+```
+
+Then build the local SQLite knowledge base from the terminal:
+
+```bash
+.venv/bin/python -m app.ingest
+```
+
+## Run the Streamlit App
+
+```bash
+.venv/bin/python -m streamlit run app/web_app.py
+```
+
+## Run the API
+
+```bash
+.venv/bin/python -m uvicorn app.api:app --reload
+```
+
+Then send a POST request to:
+
+```text
+http://127.0.0.1:8000/ask
+```
+
+Example body:
+
+```json
+{
+  "question": "What is retrieval augmented generation?"
+}
+```
+
+## Common Issue
+
+On macOS, `python` may not exist even when Python is installed. This project uses the virtual environment's Python directly:
+
+```bash
+.venv/bin/python -m app.ingest
+.venv/bin/python -m streamlit run app/web_app.py
+```
+
+If Streamlit opens but shows a Foundry Local error, start the local model in a separate terminal and keep that terminal open:
+
+```bash
+foundry model run Phi-4-mini-instruct-generic-gpu:5
+```
 
 ## Project Structure
 

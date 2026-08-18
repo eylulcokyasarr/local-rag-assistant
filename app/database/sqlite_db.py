@@ -1,12 +1,19 @@
 import sqlite3
 import json
+from pathlib import Path
 
 
-DB_PATH = "data/database/rag_database.db"
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DB_PATH = PROJECT_ROOT / "data" / "database" / "rag_database.db"
+
+
+def get_connection():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    return sqlite3.connect(DB_PATH)
 
 
 def create_table():
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
 
     cursor.execute("DROP TABLE IF EXISTS chunks")
@@ -26,7 +33,7 @@ def create_table():
 
 
 def save_chunks(chunks, embeddings):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
 
     for chunk, embedding in zip(chunks, embeddings):
@@ -48,11 +55,38 @@ def save_chunks(chunks, embeddings):
 
 
 def get_all_chunks():
-    conn = sqlite3.connect(DB_PATH)
+    if not DB_PATH.exists():
+        return []
+
+    conn = get_connection()
     cursor = conn.cursor()
 
-    cursor.execute("SELECT id, text, embedding, source, chunk_index FROM chunks")
+    try:
+        cursor.execute("SELECT id, text, embedding, source, chunk_index FROM chunks")
+    except sqlite3.OperationalError:
+        conn.close()
+        return []
+
     rows = cursor.fetchall()
 
     conn.close()
     return rows
+
+
+def count_chunks():
+    if not DB_PATH.exists():
+        return 0
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute("SELECT COUNT(*) FROM chunks")
+    except sqlite3.OperationalError:
+        conn.close()
+        return 0
+
+    count = cursor.fetchone()[0]
+    conn.close()
+
+    return count

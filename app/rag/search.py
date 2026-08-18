@@ -8,13 +8,21 @@ def cosine_similarity(vec1, vec2):
     vec1 = np.array(vec1)
     vec2 = np.array(vec2)
 
-    return np.dot(vec1, vec2) / (np.linalg.norm(vec1) * np.linalg.norm(vec2))
+    denominator = np.linalg.norm(vec1) * np.linalg.norm(vec2)
+
+    if denominator == 0:
+        return 0.0
+
+    return np.dot(vec1, vec2) / denominator
 
 
 def search_similar_chunks(question, embedder, top_k=3):
     question_embedding = embedder.encode([question])[0]
 
     rows = get_all_chunks()
+
+    if not rows:
+        return []
 
     results = []
 
